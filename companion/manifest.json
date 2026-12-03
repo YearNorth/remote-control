@@ -1,0 +1,28 @@
+{
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"type": "connection",
+	"id": "yearnorth-obs-suite",
+	"name": "YearNorth OBS suite",
+	"shortname": "yearnorth",
+	"description": "EasyMatrix, QuickOverlay and TimeManager, the YearNorth plugins for OBS, through obs-websocket",
+	"version": "0.1.0",
+	"license": "MIT",
+	"repository": "git+https://github.com/YearNorth/remote-control.git",
+	"bugs": "https://github.com/YearNorth/remote-control/issues",
+	"maintainers": [
+		{
+			"name": "YearNorth",
+			"github": "YearNorth"
+		}
+	],
+	"runtime": {
+		"type": "node22",
+		"api": "nodejs-ipc",
+		"apiVersion": "0.0.0",
+		"entrypoint": "../dist/main.js"
+	},
+	"legacyIds": [],
+	"manufacturer": "YearNorth",
+	"products": ["EasyMatrix", "QuickOverlay", "TimeManager"],
+	"keywords": ["OBS", "obs-websocket", "matrix", "titles", "lower third", "timer", "stage timer"]
+}
