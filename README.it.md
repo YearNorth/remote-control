@@ -1,8 +1,8 @@
-# YearNorth Remote Control
+# RemoteControl
 
 [English](README.md)
 
-Un modulo di [Bitfocus Companion](https://bitfocus.io/companion) per i plugin YearNorth per OBS Studio: [EasyMatrix](https://github.com/YearNorth/easy-matrix), [QuickOverlay](https://github.com/YearNorth/quick-overlay) e [TimeManager](https://github.com/YearNorth/time-manager). Da uno Stream Deck o da qualunque superficie comandata da Companion si mandano in onda preset e rotte, titoli e timer, e sui pulsanti si vede cosa è in onda e cosa è pronto.
+**RemoteControl** è un modulo di [Bitfocus Companion](https://bitfocus.io/companion) per i plugin YearNorth per OBS Studio: [EasyMatrix](https://github.com/YearNorth/easy-matrix), [QuickOverlay](https://github.com/YearNorth/quick-overlay) e [TimeManager](https://github.com/YearNorth/time-manager). Da uno Stream Deck o da qualunque superficie comandata da Companion si mandano in onda preset e rotte, titoli e timer, e sui pulsanti si vede cosa è in onda e cosa è pronto.
 
 - **Una sola connessione per i tre plugin**, tramite obs-websocket, che arriva con OBS. Nessuna porta in più, nessuna altra app. Convive con il modulo OBS Studio di Companion.
 - **Solo quello che hai**: all'avvio il modulo chiede la versione a ogni plugin e mostra azioni, feedback, variabili e preset di quelli installati.
@@ -21,12 +21,12 @@ Il modulo è **gratuito e open source** (MIT). Non è (ancora) nell'elenco dei m
 
 ## Installazione
 
-1. Scarica `yearnorth-obs-suite-<versione>.tgz` da [Releases](https://github.com/YearNorth/remote-control/releases/latest).
+1. Scarica `yearnorth-remote-control-<versione>.tgz` da [Releases](https://github.com/YearNorth/remote-control/releases/latest).
 2. In Companion: **Modules → Import module package** e scegli il file.
-3. **Connections → Add Connection**, cerca **YearNorth OBS suite**.
+3. **Connections → Add Connection**, cerca **RemoteControl**.
 4. In OBS: **Strumenti → Impostazioni server WebSocket**. Attiva il server e copia porta e password nella connessione (host `127.0.0.1` se OBS è sullo stesso computer).
 
-La connessione diventa verde e indica i plugin trovati. In **Buttons → Presets → YearNorth OBS suite** ci sono i pulsanti pronti.
+La connessione diventa verde e indica i plugin trovati. In **Buttons → Presets → RemoteControl** ci sono i pulsanti pronti.
 
 > **Sicurezza.** Chi ha la password di obs-websocket può mandare cose in onda. Custodiscila e usa obs-websocket solo su una rete fidata.
 

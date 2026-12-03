@@ -1,5 +1,5 @@
 {
-	"name": "yearnorth-obs-suite",
+	"name": "yearnorth-remote-control",
 	"version": "0.1.0",
 	"main": "dist/main.js",
 	"type": "module",

@@ -1,5 +1,5 @@
 // Ready buttons, one section per plugin found, made from its current lists. The texts use this
-// connection's variables: Companion puts the connection's own name in "$(yearnorth:…)" when a
+// connection's variables: Companion puts the connection's own name in "$(remotecontrol:…)" when a
 // preset is placed, and keeps it right when the connection is renamed.
 import type {
 	CompanionButtonStyleProps,
@@ -18,7 +18,7 @@ import { ACCENT, COLORS, ON_AIR, READY, RUNNING, WARNING } from './feedbacks.js'
 type Preset = CompanionSimplePresetDefinition<ModuleSchema>
 type Fb = { feedbackId: string; options: CompanionOptionValues; style: Partial<CompanionButtonStyleProps> }
 
-const variable = (name: string) => `$(yearnorth:${name})`
+const variable = (name: string) => `$(remotecontrol:${name})`
 
 function button(
 	name: string,

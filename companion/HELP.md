@@ -1,4 +1,4 @@
-## YearNorth OBS suite
+## RemoteControl
 
 Controls EasyMatrix (2.3.0 or later), QuickOverlay (1.1.0 or later) and TimeManager (1.1.0 or later), the YearNorth plugins for OBS, through obs-websocket.
 
