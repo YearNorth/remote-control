@@ -5,7 +5,7 @@ import type ModuleInstance from './main.js'
 import type { ModuleSchema } from './main.js'
 import type { VendorName } from './obs.js'
 import { phase } from './timer-time.js'
-import { ANY, first, inputChoices, itemChoices, outputChoices, presetChoices, sceneChoices, timerChoices } from './choices.js'
+import { ANY, cueChoices, first, inputChoices, itemChoices, outputChoices, presetChoices, sceneChoices, timerChoices } from './choices.js'
 
 export const COLORS = {
 	onAir: 0xe0393a,
@@ -28,6 +28,7 @@ export const ACCENT = { bgcolor: COLORS.accent, color: COLORS.white }
 export const FEEDBACKS_OF: Record<VendorName, string[]> = {
 	TimeManager: ['tm_on_air', 'tm_ready', 'tm_running', 'tm_phase', 'tm_message_visible'],
 	QuickOverlay: ['qo_on_air', 'qo_ready'],
+	CuePlayer: ['cp_on_air', 'cp_ready', 'cp_playing', 'cp_loop'],
 	EasyMatrix: [
 		'em_preset_active',
 		'em_preset_prepared',
@@ -146,6 +147,47 @@ function quickOverlay(self: ModuleInstance): Defs {
 	}
 }
 
+function cuePlayer(self: ModuleInstance): Defs {
+	const cues = cueChoices(self)
+	return {
+		cp_on_air: {
+			type: 'boolean',
+			name: 'CuePlayer: cue on air',
+			defaultStyle: ON_AIR,
+			options: [dropdown('cue', 'Cue', cues, 'Any cue')],
+			callback: (f) => !!self.cp?.onAir && (f.options.cue === ANY || self.cp.onAir === f.options.cue),
+		},
+		cp_ready: {
+			type: 'boolean',
+			name: 'CuePlayer: cue ready',
+			description: 'Ready for the TAKE and not on air.',
+			defaultStyle: READY,
+			options: [dropdown('cue', 'Cue', cues, 'Any cue')],
+			callback: (f) => {
+				const cp = self.cp
+				if (!cp?.ready || cp.ready === cp.onAir) return false
+				return f.options.cue === ANY || cp.ready === f.options.cue
+			},
+		},
+		cp_playing: {
+			type: 'boolean',
+			name: 'CuePlayer: cue playing',
+			description: 'A cue on air and not paused.',
+			defaultStyle: RUNNING,
+			options: [],
+			callback: () => self.cp?.playing === true,
+		},
+		cp_loop: {
+			type: 'boolean',
+			name: 'CuePlayer: loop on',
+			description: 'The cue on air loops.',
+			defaultStyle: ACCENT,
+			options: [],
+			callback: () => !!self.cp?.onAir && self.cp.loop,
+		},
+	}
+}
+
 function easyMatrix(self: ModuleInstance): Defs {
 	const preset = dropdown('preset', 'Preset', presetChoices(self))
 	const output = dropdown('output', 'Output', outputChoices(self))
@@ -248,5 +290,6 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 		...(self.found.has('EasyMatrix') ? easyMatrix(self) : {}),
 		...(self.found.has('QuickOverlay') ? quickOverlay(self) : {}),
 		...(self.found.has('TimeManager') ? timeManager(self) : {}),
+		...(self.found.has('CuePlayer') ? cuePlayer(self) : {}),
 	})
 }

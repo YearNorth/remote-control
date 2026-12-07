@@ -1,6 +1,6 @@
 # RemoteControl · user guide
 
-RemoteControl is the Bitfocus Companion module for the YearNorth plugins for OBS Studio: EasyMatrix, QuickOverlay and TimeManager. From a Stream Deck, or any surface Companion drives, you take presets and routes, put titles and timers on air, and see on the buttons what is on air and what is ready, in the same colours as the plugins' panels.
+RemoteControl is the Bitfocus Companion module for the YearNorth plugins for OBS Studio: EasyMatrix, QuickOverlay, TimeManager and CuePlayer. From a Stream Deck, or any surface Companion drives, you take presets and routes, put titles, timers and cues on air, and see on the buttons what is on air and what is ready, in the same colours as the plugins' panels.
 
 RemoteControl is free and open source (MIT). Optional support at [Buy Me a Coffee](https://buymeacoffee.com/yearnorth).
 
@@ -10,7 +10,7 @@ RemoteControl is free and open source (MIT). Optional support at [Buy Me a Coffe
 
 - **Bitfocus Companion 5.1** or later, on any system Companion runs on.
 - **OBS Studio 33.0.1** with **obs-websocket** on. obs-websocket comes with OBS: nothing else to install.
-- At least one of **EasyMatrix 2.3.0**, **QuickOverlay 1.1.0**, **TimeManager 1.1.0** (or later): the versions that accept remote commands.
+- At least one of **EasyMatrix 2.3.0**, **QuickOverlay 1.1.0**, **TimeManager 1.1.0**, **CuePlayer 0.1.0** (or later): the versions that accept remote commands.
 
 Companion can run on the computer with OBS or on another one on the same network.
 
@@ -58,6 +58,7 @@ RemoteControl works next to Companion's **OBS Studio** module: obs-websocket acc
 - **EasyMatrix**: TAKE and mode (TAKE, Discard, Direct, Preview); one button per preset; the PGM column, when EasyMatrix has one; Freeze, one per output; and "Route to" each output, one button per input.
 - **QuickOverlay**: the TAKE row (TAKE, Clear, Continue, Next, and a button with the title on air); one button per rundown item.
 - **TimeManager**: the TAKE row and the message (TAKE, Clear, the timer on air with its time, Push Message); then, for each timer, take, start / pause with its time, reset, +1 and −1 minute, slower and faster.
+- **CuePlayer**: the TAKE row (TAKE with the cue ready, Clear, Previous, Next, play / pause, and the cue on air with its time left).
 
 The list follows OBS: a preset, a route, a rundown item or a timer added in OBS gets its ready button.
 
@@ -67,10 +68,10 @@ The buttons light up as the plugins' panels:
 
 - **red**: on air (a preset, an input on an output, a title, a timer; TAKE when there is something to take);
 - **orange**: ready for the TAKE (the preset prepared, the next input, the title or the timer ready);
-- **green**: a timer running;
+- **green**: a timer running, the cue on air playing;
 - **amber**: a countdown past its warning time; in its last part and over time its start / pause button turns red.
 
-The time of a timer is on the button and follows TimeManager's panel second by second, also when it runs faster or slower.
+The time of a timer is on the button and follows TimeManager's panel second by second, also when it runs faster or slower. The time left of CuePlayer's cue on air is worked out from its state in the same way, second by second; it is empty when its end is not known.
 
 ## 7. Actions and feedbacks
 
@@ -79,8 +80,9 @@ To build buttons of your own, every remote command of the plugins is an action, 
 - **EasyMatrix**: TAKE, take a preset, recall a preset, load a preset into Preview, Discard, route, PGM scene, Direct / Preview, freeze.
 - **QuickOverlay**: TAKE, take an item, prepare an item, Clear, Continue, Next.
 - **TimeManager**: TAKE, take a timer, prepare a timer, Clear, start, pause, start / pause, reset, add or take time, set speed, faster / slower, Push Message text, show / hide Push Message.
+- **CuePlayer**: TAKE, take a cue, prepare a cue, Clear, Stop, play / pause, restart, Next, Previous, gain (to a value from −60 to +12 dB, or up or down), loop (on, off, on / off).
 
-The feedbacks give the colours of section 6: preset on air or prepared, input on air or prepared on an output, TAKE waiting, mode, output frozen, PGM scene on air or prepared; title on air or ready; timer on air, ready or running, time nearly up, Push Message shown.
+The feedbacks give the colours of section 6: preset on air or prepared, input on air or prepared on an output, TAKE waiting, mode, output frozen, PGM scene on air or prepared; title on air or ready; timer on air, ready or running, time nearly up, Push Message shown; cue on air or ready, cue playing, loop on.
 
 Items are chosen from lists and named by their stable ids: renaming a preset, a timer or an output in OBS does not break a button.
 
@@ -93,6 +95,7 @@ The variables say what is on air and ready in each plugin, for button texts or f
 - **EasyMatrix**: mode, TAKE waiting, the TAKE transition, preset on air and prepared, PGM scene on air and prepared; for each output its name, the input on air and the input prepared.
 - **QuickOverlay**: the title on air and ready, with their templates.
 - **TimeManager**: the timer on air and ready with their time, the Push Message and whether it is shown; for each timer its name, the time shown, the phase (normal, warning, danger or overtime) and the speed.
+- **CuePlayer**: the cue on air and ready with their numbers, the time left and the time gone of the cue on air, the length of the file of the cue ready.
 
 Write them as `$(remotecontrol:tm_on_air_time)`: `remotecontrol` is the connection's label, and changes if you rename the connection.
 

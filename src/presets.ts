@@ -280,10 +280,43 @@ function timeManager(self: ModuleInstance, b: Builder): void {
 	b.section('timemanager', 'TimeManager', 'The TAKE row, the message to the speaker and each timer.')
 }
 
+function cuePlayer(b: Builder): void {
+	b.group('cp-control', 'TAKE row', [
+		b.add(
+			'cp-take',
+			button(
+				'TAKE',
+				`TAKE\n${variable('cp_ready')}`,
+				[{ actionId: 'cp_take', options: {} }],
+				[{ feedbackId: 'cp_ready', options: { cue: ANY }, style: READY }],
+				{ ...TAKE_STYLE, size: 'auto' },
+			),
+		),
+		b.add('cp-clear', button('Clear', 'Clear', [{ actionId: 'cp_clear', options: {} }], [{ feedbackId: 'cp_on_air', options: { cue: ANY }, style: ON_AIR }])),
+		b.add('cp-previous', button('Previous', 'Previous', [{ actionId: 'cp_previous', options: {} }])),
+		b.add('cp-next', button('Next', 'Next', [{ actionId: 'cp_next', options: {} }])),
+		b.add(
+			'cp-play-pause',
+			button('Play / pause', '▶ ‖', [{ actionId: 'cp_play_pause', options: {} }], [{ feedbackId: 'cp_playing', options: {}, style: RUNNING }]),
+		),
+		b.add(
+			'cp-on-air',
+			button(
+				'Cue on air',
+				`${variable('cp_on_air')}\n${variable('cp_on_air_time')}`,
+				[],
+				[{ feedbackId: 'cp_on_air', options: { cue: ANY }, style: ON_AIR }],
+			),
+		),
+	])
+	b.section('cueplayer', 'CuePlayer', 'The TAKE row: TAKE with the cue ready, Clear, Previous and Next, play / pause and the time left of the cue on air.')
+}
+
 export function UpdatePresets(self: ModuleInstance): void {
 	const b = new Builder()
 	if (self.found.has('EasyMatrix')) easyMatrix(self, b)
 	if (self.found.has('QuickOverlay')) quickOverlay(self, b)
 	if (self.found.has('TimeManager')) timeManager(self, b)
+	if (self.found.has('CuePlayer')) cuePlayer(b)
 	self.setPresetDefinitions(b.sections, b.presets)
 }

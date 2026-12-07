@@ -18,6 +18,17 @@ export function itemChoices(self: ModuleInstance): DropdownChoice<string>[] {
 	}))
 }
 
+// "1 Opening", as CuePlayer's panel; a cue whose file is missing says so (it cannot go on air).
+export function cueLabel(c: { number: string; name: string }): string {
+	return [c.number.trim(), c.name.trim()].filter(Boolean).join(' ')
+}
+export function cueChoices(self: ModuleInstance): DropdownChoice<string>[] {
+	return (self.known.cp?.cues ?? []).map((c) => ({
+		id: c.id,
+		label: `${cueLabel(c) || '(no name)'}${c.missing ? ' (file missing)' : ''}`,
+	}))
+}
+
 export function presetChoices(self: ModuleInstance): DropdownChoice<string>[] {
 	return (self.known.em?.presets ?? []).map((p) => ({ id: p.id, label: p.name || '(no name)' }))
 }

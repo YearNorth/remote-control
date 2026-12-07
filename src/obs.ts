@@ -2,8 +2,8 @@
 // RequestResponse 7. Only what the suite needs: vendor requests and vendor events.
 import { createHash } from 'node:crypto'
 
-export type VendorName = 'EasyMatrix' | 'QuickOverlay' | 'TimeManager'
-export const VENDORS: VendorName[] = ['EasyMatrix', 'QuickOverlay', 'TimeManager']
+export type VendorName = 'EasyMatrix' | 'QuickOverlay' | 'TimeManager' | 'CuePlayer'
+export const VENDORS: VendorName[] = ['EasyMatrix', 'QuickOverlay', 'TimeManager', 'CuePlayer']
 
 // A plugin's answer ({ok, error?, ...}), or why there is none.
 export type VendorReply =
@@ -23,6 +23,9 @@ export interface ObsClientEvents {
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('base64')
 const RETRY_MS = 5000
+// OBS that takes the connection but never says Hello or Identified (seen while it starts or quits):
+// given up and tried again, instead of waiting for ever.
+const IDENTIFY_TIMEOUT_MS = 10000
 const REQUEST_TIMEOUT_MS = 5000 // The plugins answer within 2 s (then "busy").
 const VENDORS_SUBSCRIPTION = 1 << 9
 
@@ -31,6 +34,7 @@ export class ObsClient {
 	#pending = new Map<string, (reply: VendorReply) => void>()
 	#nextId = 1
 	#retry: NodeJS.Timeout | null = null
+	#identifyTimer: NodeJS.Timeout | null = null
 	#stopped = false
 	#identified = false
 	#obsVersion = ''
@@ -54,6 +58,7 @@ export class ObsClient {
 		this.#stopped = true
 		if (this.#retry) clearTimeout(this.#retry)
 		this.#retry = null
+		this.#clearIdentifyTimer()
 		const socket = this.#socket
 		this.#socket = null
 		this.#drop('closed')
@@ -106,6 +111,19 @@ export class ObsClient {
 			return
 		}
 		this.#socket = socket
+		this.#clearIdentifyTimer()
+		this.#identifyTimer = setTimeout(() => {
+			this.#identifyTimer = null
+			if (socket !== this.#socket || this.#identified) return
+			this.#socket = null
+			try {
+				socket.close()
+			} catch {
+				// Already closing.
+			}
+			this.on.closed(`OBS at ${this.url} did not answer`, false)
+			this.#scheduleRetry()
+		}, IDENTIFY_TIMEOUT_MS)
 		let authFailed = false
 		socket.addEventListener('message', (message) => {
 			if (socket !== this.#socket) return
@@ -122,6 +140,7 @@ export class ObsClient {
 			if (socket !== this.#socket) return
 			this.#socket = null
 			this.#identified = false
+			this.#clearIdentifyTimer()
 			this.#drop('connection closed')
 			// 4009: authentication failed (also a password missing here while OBS asks for one).
 			authFailed = e.code === 4009
@@ -148,6 +167,7 @@ export class ObsClient {
 			socket.send(JSON.stringify({ op: 1, d: identify }))
 		} else if (op === 2) {
 			this.#identified = true
+			this.#clearIdentifyTimer()
 			this.on.identified(this.#obsVersion)
 		} else if (op === 5) {
 			if (d?.eventType === 'VendorEvent' && d.eventData) {
@@ -176,6 +196,11 @@ export class ObsClient {
 		const waiting = [...this.#pending.values()]
 		this.#pending.clear()
 		for (const resolve of waiting) resolve({ kind: 'failed', reason })
+	}
+
+	#clearIdentifyTimer(): void {
+		if (this.#identifyTimer) clearTimeout(this.#identifyTimer)
+		this.#identifyTimer = null
 	}
 
 	#scheduleRetry(): void {

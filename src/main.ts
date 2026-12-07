@@ -7,7 +7,17 @@ import {
 } from '@companion-module/base'
 import { GetConfigFields, type ModuleConfig, type ModuleSecrets } from './config.js'
 import { ObsClient, VENDORS, type VendorName, type VendorReply } from './obs.js'
-import { parseEm, parseQo, parseTm, SUPPORTED_API, type EmState, type QoState, type TmState } from './state.js'
+import {
+	parseCp,
+	parseEm,
+	parseQo,
+	parseTm,
+	SUPPORTED_API,
+	type CpState,
+	type EmState,
+	type QoState,
+	type TmState,
+} from './state.js'
 import { UpdateActions } from './actions.js'
 import { UpdateFeedbacks, FEEDBACKS_OF } from './feedbacks.js'
 import { UpdatePresets } from './presets.js'
@@ -45,11 +55,17 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	tm: TmState | null = null
 	qo: QoState | null = null
 	em: EmState | null = null
+	cp: CpState | null = null
 	// The last lists seen, for the choices of actions and feedbacks and for the presets: they stay
 	// while OBS is away.
-	known: { tm: TmState | null; qo: QoState | null; em: EmState | null } = { tm: null, qo: null, em: null }
-	// OBS's wall clock minus this computer's, from TimeManager's nowMs: the timers' time is right
-	// even when OBS runs on another computer whose clock differs.
+	known: { tm: TmState | null; qo: QoState | null; em: EmState | null; cp: CpState | null } = {
+		tm: null,
+		qo: null,
+		em: null,
+		cp: null,
+	}
+	// OBS's wall clock minus this computer's, from TimeManager's and CuePlayer's nowMs: the timers'
+	// and the cue's time is right even when OBS runs on another computer whose clock differs.
 	obsClockOffsetMs = 0
 	#definitions = ''
 	#probe: NodeJS.Timeout | null = null
@@ -146,9 +162,9 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 
 	// OBS away: nothing is on air as far as the buttons know, and the variables are empty.
 	#clearStates(): void {
-		this.tm = this.qo = this.em = null
+		this.tm = this.qo = this.em = this.cp = null
 		this.#lastTimes = {}
-		this.#refresh(['TimeManager', 'QuickOverlay', 'EasyMatrix'])
+		this.#refresh(['TimeManager', 'QuickOverlay', 'EasyMatrix', 'CuePlayer'])
 	}
 
 	// GetVersion to each plugin; the ones that answer with api 1 get their state.
@@ -165,7 +181,13 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	}
 
 	#hasState(v: VendorName): boolean {
-		return v === 'TimeManager' ? !!this.tm : v === 'QuickOverlay' ? !!this.qo : !!this.em
+		return v === 'TimeManager'
+			? !!this.tm
+			: v === 'QuickOverlay'
+				? !!this.qo
+				: v === 'CuePlayer'
+					? !!this.cp
+					: !!this.em
 	}
 
 	async #probe1(vendor: VendorName): Promise<void> {
@@ -193,7 +215,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		else
 			this.updateStatus(
 				InstanceStatus.UnknownWarning,
-				'Connected to OBS, no YearNorth plugin with remote control (EasyMatrix 2.3.0, QuickOverlay 1.1.0, TimeManager 1.1.0 or later)',
+				'Connected to OBS, no YearNorth plugin with remote control (EasyMatrix 2.3.0, QuickOverlay 1.1.0, TimeManager 1.1.0, CuePlayer 0.1.0 or later)',
 			)
 	}
 
@@ -215,6 +237,9 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		if (vendor === 'TimeManager') {
 			this.tm = this.known.tm = parseTm(data)
 			if (this.tm.nowMs !== null) this.obsClockOffsetMs = this.tm.nowMs - Date.now()
+		} else if (vendor === 'CuePlayer') {
+			this.cp = this.known.cp = parseCp(data)
+			if (this.cp.nowMs !== null) this.obsClockOffsetMs = this.cp.nowMs - Date.now()
 		} else if (vendor === 'QuickOverlay') this.qo = this.known.qo = parseQo(data)
 		else this.em = this.known.em = parseEm(data)
 		this.#refresh([vendor])
@@ -230,28 +255,29 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		if (ids.length) this.checkFeedbacks(ids[0], ...ids.slice(1))
 	}
 
-	// The running time of the timers: variables and the warning feedback, at most every 200 ms, only
-	// what changed.
+	// The running time of the timers and of the cue on air: variables and the warning feedback, at
+	// most every 200 ms, only what changed.
 	#updateTimes(): void {
-		if (!this.tm) return
+		if (!this.tm && !this.cp) return
 		const now = timeVariables(this)
 		const changed: CompanionVariableValues = {}
 		for (const [k, v] of Object.entries(now)) if (this.#lastTimes[k] !== v) changed[k] = v
 		this.#lastTimes = now
 		if (Object.keys(changed).length) {
 			this.setVariableValues(changed)
-			if (this.found.has('TimeManager')) this.checkFeedbacks('tm_phase')
+			if (this.tm && this.found.has('TimeManager')) this.checkFeedbacks('tm_phase')
 		}
 	}
 
 	// Actions, feedbacks, presets and variable definitions follow the plugins found and their lists
 	// (names and ids): rebuilt only when these change, not at every state.
 	#updateDefinitions(force: boolean): void {
-		const { tm, qo, em } = this.known
+		const { tm, qo, em, cp } = this.known
 		const signature = JSON.stringify({
 			found: [...this.found.keys()].sort(),
 			tm: tm?.timers.map((t) => [t.id, t.name, t.kind]),
 			qo: qo?.items.map((i) => [i.id, i.title]),
+			cp: cp?.cues.map((c) => [c.id, c.number, c.name, c.kind, c.missing]),
 			em: em && {
 				o: em.outputs.map((o) => [o.id, o.name]),
 				i: em.inputs.map((i) => [i.id, i.name, i.kind]),

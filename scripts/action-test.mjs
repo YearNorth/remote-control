@@ -7,12 +7,12 @@
 //
 // It switches EasyMatrix between Direct and Preview, recalls and takes presets, prepares routes,
 // freezes an output for a moment, puts QuickOverlay titles on air and off, and changes a
-// TimeManager timer and the Push Message. At the end it puts back what it changed: mode, active
+// TimeManager timer and the Push Message, and plays two CuePlayer cues (sound in OBS). At the end it puts back what it changed: mode, active
 // preset, QuickOverlay's title on air and ready item, the timers' state, speed and time, the timer
 // on air and the message. Exit code 0 when every check passes.
 import { stdin, stdout, env, argv, exit } from 'node:process'
 import { ObsClient, VENDORS } from '../dist/obs.js'
-import { parseEm, parseQo, parseTm } from '../dist/state.js'
+import { parseCp, parseEm, parseQo, parseTm } from '../dist/state.js'
 import { UpdateActions } from '../dist/actions.js'
 import { UpdateFeedbacks } from '../dist/feedbacks.js'
 import { elapsedMs } from '../dist/timer-time.js'
@@ -61,7 +61,8 @@ const self = {
 	tm: null,
 	qo: null,
 	em: null,
-	known: { tm: null, qo: null, em: null },
+	cp: null,
+	known: { tm: null, qo: null, em: null, cp: null },
 	obsClockOffsetMs: 0,
 	obsNow: () => Date.now() + self.obsClockOffsetMs,
 	actions: {},
@@ -91,6 +92,10 @@ function apply(vendor, data) {
 		if (self.tm.nowMs !== null) self.obsClockOffsetMs = self.tm.nowMs - Date.now()
 	} else if (vendor === 'QuickOverlay') self.qo = self.known.qo = parseQo(data)
 	else if (vendor === 'EasyMatrix') self.em = self.known.em = parseEm(data)
+	else if (vendor === 'CuePlayer') {
+		self.cp = self.known.cp = parseCp(data)
+		if (self.cp.nowMs !== null) self.obsClockOffsetMs = self.cp.nowMs - Date.now()
+	}
 	version++
 }
 
@@ -136,7 +141,6 @@ if (self.em) {
 	const em0 = structuredClone(self.em)
 	const [p1, p2] = self.em.presets
 	const out = self.em.outputs.find((o) => o.running) ?? self.em.outputs[0]
-	const other = self.em.inputs.find((i) => i.kind !== 'program' && i.id !== out.onAir.input)
 	console.log(`---- EasyMatrix (presets "${p1?.name}", "${p2?.name}"; output "${out?.name}")`)
 	if (self.em.mode === 'preview') await press('em_mode', { mode: 'direct' }, () => self.em.mode === 'direct', 'Direct to start from')
 
@@ -148,6 +152,9 @@ if (self.em) {
 	check(fb('em_pending_take', {}) === true, 'feedback TAKE waiting (orange)')
 	await press('em_take', {}, () => self.em.presets.find((p) => p.id === target.id)?.active && !self.em.pendingTake, 'TAKE: the preset on air')
 	check(fb('em_preset_active', { preset: target.id }) === true && fb('em_pending_take', {}) === false, 'feedback preset on air (red), TAKE no longer waiting')
+	// From what is on air now, after the preset: a route equal to it is not prepared.
+	const onAirNow = self.em.outputs.find((o) => o.id === out.id)?.onAir.input
+	const other = self.em.inputs.find((i) => i.kind !== 'program' && i.id !== onAirNow)
 	if (other) {
 		await press('em_route', { output: out.id, input: other.id }, () => self.em.outputs.find((o) => o.id === out.id)?.next?.input === other.id, `route "${other.name}" to "${out.name}" in Preview: prepared`)
 		check(fb('em_route_next', { output: out.id, input: other.id }) === true, 'feedback crosspoint prepared (orange)')
@@ -231,6 +238,53 @@ if (self.tm) {
 		if (now && !!now.running !== !!x.running) await press('tm_toggle', { timer: x.id }, () => !!self.tm.timers.find((y) => y.id === x.id).running === !!x.running, `"${x.name}" running state put back`)
 	}
 }
+
+// ================= CuePlayer
+const playable = (self.cp?.cues ?? []).filter((c) => c.kind === 'media' && !c.missing)
+if (self.cp && playable.length >= 2) {
+	const cp0 = structuredClone(self.cp)
+	// b: not on air, so that it can show as ready.
+	const b = playable.find((c) => c.id !== self.cp.onAir)
+	const a = playable.find((c) => c.id !== b.id)
+	const cue = (id) => self.cp.cues.find((c) => c.id === id)
+	console.log(`---- CuePlayer (cues "${a.number} ${a.name}", "${b.number} ${b.name}")`)
+	await press('cp_prepare', { cue: b.id }, () => self.cp.ready === b.id, `prepare "${b.name}"`)
+	check(fb('cp_ready', { cue: b.id }) === true && fb('cp_ready', { cue: '' }) === true, 'feedback ready (orange), for the cue and for "any"')
+	await press('cp_take_cue', { cue: a.id }, () => self.cp.onAir === a.id && self.cp.playing, `take "${a.name}": on air, playing`)
+	check(fb('cp_on_air', { cue: a.id }) === true && fb('cp_playing', {}) === true, 'feedback on air (red) and playing (green)')
+	await sleep(1200)
+	const { timeVariables } = await import('../dist/variables.js')
+	const t = timeVariables(self)
+	check(/^\d\d:0[1-9]$/.test(t.cp_on_air_elapsed), `time gone worked out here: "${t.cp_on_air_elapsed}", left "${t.cp_on_air_time}"`)
+	await press('cp_play_pause', {}, () => self.cp.playing === false, 'play / pause: paused')
+	check(fb('cp_playing', {}) === false, 'feedback playing off')
+	await press('cp_play_pause', {}, () => self.cp.playing === true, 'play / pause: playing again')
+	const since = self.cp.playingSinceMs
+	await press('cp_restart', {}, () => self.cp.playingSinceMs !== since, 'restart: from its In point')
+	await press('cp_loop', { mode: 'toggle' }, () => self.cp.loop === true, 'loop on')
+	check(fb('cp_loop', {}) === true, 'feedback loop')
+	await press('cp_loop', { mode: 'off' }, () => self.cp.loop === false, 'loop off')
+	const gain = cue(a.id).gainDb
+	const step = gain + 1 <= 12 ? 1 : -1
+	await press('cp_gain', { mode: 'relative', db: step }, () => Math.abs(cue(a.id).gainDb - (gain + step)) < 0.01, `gain ${step > 0 ? '+' : ''}${step} dB`)
+	await press('cp_gain', { mode: 'absolute', db: gain }, () => Math.abs(cue(a.id).gainDb - gain) < 0.01, `gain put back to ${gain} dB`)
+	await press('cp_prepare', { cue: a.id }, () => self.cp.ready === a.id, `prepare "${a.name}"`)
+	const after = self.cp.cues[self.cp.cues.findIndex((c) => c.id === a.id) + 1]
+	if (after) {
+		await press('cp_next', {}, () => self.cp.ready === after.id, 'Next: the cue after ready')
+		await press('cp_previous', {}, () => self.cp.ready === a.id, 'Previous: back')
+	}
+	await press('cp_clear', {}, () => !self.cp.onAir, 'Clear: nothing on air')
+	check(fb('cp_on_air', { cue: '' }) === false, 'feedback on air off')
+	await press('cp_prepare', { cue: b.id }, () => self.cp.ready === b.id, `prepare "${b.name}"`)
+	await press('cp_take', {}, () => self.cp.onAir === b.id, 'TAKE: the ready cue on air')
+	await press('cp_stop', {}, () => !self.cp.onAir, 'Stop: off air at once')
+	const w = warnings.length
+	await self.actions.cp_take_cue.callback({ options: { cue: 'no-such-cue' } }, {})
+	check(warnings.length === w + 1 && /unknown-id/.test(warnings.at(-1)), 'unknown cue: unknown-id written to the log')
+	if (cp0.onAir) await press('cp_take_cue', { cue: cp0.onAir }, () => self.cp.onAir === cp0.onAir, 'cue on air put back')
+	if (cp0.ready && self.cp.ready !== cp0.ready) await press('cp_prepare', { cue: cp0.ready }, () => self.cp.ready === cp0.ready, 'ready cue put back')
+} else if (self.cp) console.log('  NOTE CuePlayer needs two audio or video cues whose files are there: not tried')
 
 console.log(`---- ${version} states applied`)
 self.client.stop()

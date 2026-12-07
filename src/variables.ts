@@ -5,7 +5,8 @@ import type { CompanionVariableDefinitions, CompanionVariableValues } from '@com
 import type ModuleInstance from './main.js'
 import type { ModuleSchema } from './main.js'
 import { keyOf } from './state.js'
-import { display, phase } from './timer-time.js'
+import { display, formatDuration, phase } from './timer-time.js'
+import { elapsedText, remainingText } from './cue-time.js'
 
 export function UpdateVariableDefinitions(self: ModuleInstance): void {
 	const defs: CompanionVariableDefinitions<ModuleSchema['variables']> = {}
@@ -44,6 +45,15 @@ export function UpdateVariableDefinitions(self: ModuleInstance): void {
 			defs[`tm_${k}_phase`] = { name: `TimeManager timer "${t.name}": normal, warning, danger or overtime` }
 			defs[`tm_${k}_speed`] = { name: `TimeManager timer "${t.name}": speed in percent` }
 		}
+	}
+	if (self.found.has('CuePlayer')) {
+		defs.cp_on_air = { name: 'CuePlayer: cue on air' }
+		defs.cp_on_air_number = { name: 'CuePlayer: number of the cue on air' }
+		defs.cp_on_air_time = { name: 'CuePlayer: time left of the cue on air (empty when its end is not known)' }
+		defs.cp_on_air_elapsed = { name: 'CuePlayer: time gone of the cue on air' }
+		defs.cp_ready = { name: 'CuePlayer: cue ready' }
+		defs.cp_ready_number = { name: 'CuePlayer: number of the cue ready' }
+		defs.cp_ready_duration = { name: 'CuePlayer: length of the file of the cue ready' }
 	}
 	self.setVariableDefinitions(defs)
 }
@@ -92,12 +102,30 @@ export function variableValues(self: ModuleInstance): CompanionVariableValues {
 			v[`tm_${k}_speed`] = live && (live.kind === 'countdown' || live.kind === 'countup') ? (live.rate ?? 100) : ''
 		}
 	}
+	if (self.found.has('CuePlayer')) {
+		const cp = self.cp
+		const onAir = cp?.cues.find((c) => c.id === cp.onAir)
+		const ready = cp?.cues.find((c) => c.id === cp.ready)
+		v.cp_on_air = onAir?.name ?? ''
+		v.cp_on_air_number = onAir?.number ?? ''
+		v.cp_ready = ready?.name ?? ''
+		v.cp_ready_number = ready?.number ?? ''
+		v.cp_ready_duration = ready?.durationMs ? formatDuration(ready.durationMs, false) : ''
+	}
 	return v
 }
 
 // The time each timer shows now, and its phase: these change while timers run.
 export function timeVariables(self: ModuleInstance): CompanionVariableValues {
 	const v: CompanionVariableValues = {}
+	if (self.found.has('CuePlayer')) {
+		// Worked out here from the last state: no event comes at every frame.
+		const cp = self.cp
+		const now = self.obsNow()
+		const onAir = !!cp && cp.cues.some((c) => c.id === cp.onAir)
+		v.cp_on_air_time = cp && onAir ? remainingText(cp, now) : ''
+		v.cp_on_air_elapsed = cp && onAir ? elapsedText(cp, now) : ''
+	}
 	if (!self.found.has('TimeManager')) return v
 	const tm = self.tm
 	const now = self.obsNow()

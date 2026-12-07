@@ -8,9 +8,9 @@
 // The obs-websocket password is asked for (hidden), or read from OBS_WS_PASSWORD; nothing is stored.
 import { stdin, stdout, env, argv, exit } from 'node:process'
 import { ObsClient, VENDORS } from '../dist/obs.js'
-import { parseEm, parseQo, parseTm, keyOf } from '../dist/state.js'
+import { parseCp, parseEm, parseQo, parseTm, keyOf } from '../dist/state.js'
 import { variableValues, timeVariables } from '../dist/variables.js'
-import { inputChoices, outputChoices, presetChoices, sceneChoices, timerChoices, itemChoices } from '../dist/choices.js'
+import { cueChoices, inputChoices, outputChoices, presetChoices, sceneChoices, timerChoices, itemChoices } from '../dist/choices.js'
 
 const args = Object.fromEntries(argv.slice(2).reduce((p, a, i, all) => (a.startsWith('--') ? [...p, [a.slice(2), all[i + 1]]] : p), []))
 const host = args.host || '127.0.0.1'
@@ -68,7 +68,7 @@ const client = await new Promise((resolve) => {
 })
 
 // A stand-in for the Companion instance, with what variables.ts and choices.ts read.
-const self = { found: new Map(), tm: null, qo: null, em: null, known: { tm: null, qo: null, em: null }, obsClockOffsetMs: 0 }
+const self = { found: new Map(), tm: null, qo: null, em: null, cp: null, known: { tm: null, qo: null, em: null, cp: null }, obsClockOffsetMs: 0 }
 self.obsNow = () => Date.now() + self.obsClockOffsetMs
 
 for (const vendor of VENDORS) {
@@ -92,6 +92,14 @@ for (const vendor of VENDORS) {
 		self.qo = self.known.qo = parseQo(state.data)
 		check(self.qo.items.length === (state.data.items ?? []).length, `QuickOverlay: ${self.qo.items.length} items read`)
 		console.log('  items:', itemChoices(self).slice(0, 8).map((c) => c.label).join(' | '))
+	} else if (vendor === 'CuePlayer') {
+		self.cp = self.known.cp = parseCp(state.data)
+		if (self.cp.nowMs !== null) self.obsClockOffsetMs = self.cp.nowMs - Date.now()
+		check(self.cp.nowMs !== null, `CuePlayer nowMs present (clock offset ${self.obsClockOffsetMs} ms)`)
+		const raw = state.data.players?.[0]?.cues ?? []
+		check(self.cp.cues.length === raw.length, `CuePlayer: ${self.cp.cues.length} cues read`)
+		check(!self.cp.onAir || self.cp.cues.some((c) => c.id === self.cp.onAir), 'CuePlayer: the cue on air is in the list')
+		console.log('  cues:', cueChoices(self).slice(0, 8).map((c) => c.label).join(' | '))
 	} else {
 		self.em = self.known.em = parseEm(state.data)
 		const em = self.em
@@ -117,6 +125,11 @@ check(Object.values(values).every((v) => v !== undefined), 'every variable has a
 for (const t of self.tm?.timers ?? []) {
 	const shown = values[`tm_${keyOf(t.id)}_time`]
 	check(typeof shown === 'string' && (t.kind === 'target' || /^-?(\d+:)?\d\d:\d\d(:\d\d)?$/.test(shown)), `timer "${t.name}" (${t.kind}) shows "${shown}"`)
+}
+
+if (self.cp?.onAir) {
+	const left = values.cp_on_air_time
+	check(left === '' || /^(\d+:)?\d\d:\d\d$/.test(left), `cue on air shows "${left}" left, "${values.cp_on_air_elapsed}" gone`)
 }
 
 console.log(`---- ${events.length} vendor events seen while reading`)

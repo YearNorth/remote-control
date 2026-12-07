@@ -3,6 +3,7 @@
 // nothing in it may be missing, so every field is read with a fallback.
 import { createHash } from 'node:crypto'
 import type { TimerState } from './timer-time.js'
+import type { CuePosition } from './cue-time.js'
 
 export const SUPPORTED_API = 1
 
@@ -25,6 +26,25 @@ export interface QoState {
 	ready: string
 	onAir: string
 	items: QoItem[]
+}
+
+// ---- CuePlayer: one Player for now, players[0].
+export interface CpCue {
+	id: string
+	number: string
+	name: string
+	kind: string // media, image
+	durationMs?: number // The file's length, when known.
+	end: string // stop, hold, loop, next
+	gainDb: number
+	missing: boolean // Its file is not there: it cannot go on air.
+}
+export interface CpState extends CuePosition {
+	ready: string
+	onAir: string
+	nowMs: number | null
+	loop: boolean
+	cues: CpCue[]
 }
 
 // ---- EasyMatrix
@@ -103,6 +123,33 @@ export function parseQo(d: Json): QoState {
 		items: arr(d.items)
 			.filter((i) => str(i.id))
 			.map((i) => ({ id: str(i.id), title: str(i.title), template: str(i.template) })),
+	}
+}
+
+export function parseCp(d: Json): CpState {
+	const player = arr(d.players)[0] ?? {}
+	return {
+		ready: str(player.ready),
+		onAir: str(player.onAir),
+		nowMs: num(d.nowMs) ?? null,
+		playing: bool(player.playing),
+		positionMs: num(player.positionMs),
+		playingSinceMs: num(player.playingSinceMs),
+		inMs: num(player.inMs),
+		outMs: num(player.outMs),
+		loop: bool(player.loop),
+		cues: arr(player.cues)
+			.filter((c) => str(c.id))
+			.map((c) => ({
+				id: str(c.id),
+				number: str(c.number),
+				name: str(c.name),
+				kind: str(c.kind) || 'media',
+				durationMs: num(c.durationMs),
+				end: str(c.end),
+				gainDb: num(c.gainDb) ?? 0,
+				missing: bool(c.missing),
+			})),
 	}
 }
 

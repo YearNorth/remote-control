@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **CuePlayer** (0.1.0 or later), found as the other plugins: actions (TAKE, take a cue, prepare, Clear, Stop, play / pause, restart, Next, Previous, gain, loop), feedbacks (cue on air red, ready orange, playing green, loop), variables (the cue on air and ready with their numbers, the time left and gone of the cue on air, the length of the ready cue's file) and the ready buttons of its TAKE row. The cue's time is worked out here from its state, as the timers', with OBS's clock from CuePlayer's `nowMs` too.
+- `scripts/smoke-test.mjs` and `scripts/action-test.mjs` read and try CuePlayer too.
+- Fixed: OBS that takes the connection but never answers (seen while OBS was restarted) left the connection on "connecting" for ever; after 10 s it is now closed and tried again.
+
 ## 0.1.0 — 3 December 2026
 
 First version, for Companion 5.1 or later.

@@ -4,6 +4,7 @@ import type { CompanionActionDefinitions, SomeCompanionActionInputField } from '
 import type ModuleInstance from './main.js'
 import type { ModuleSchema } from './main.js'
 import {
+	cueChoices,
 	first,
 	inputChoices,
 	itemChoices,
@@ -212,6 +213,92 @@ function quickOverlay(self: ModuleInstance): Defs {
 	}
 }
 
+function cuePlayer(self: ModuleInstance): Defs {
+	const cue = dropdown('cue', 'Cue', cueChoices(self))
+	const call = (type: string, data?: Record<string, unknown>) => self.call('CuePlayer', type, data)
+	const simple = (name: string, description: string, type: string): Defs[string] => ({
+		name: `CuePlayer: ${name}`,
+		description,
+		options: [],
+		callback: () => call(type),
+	})
+	return {
+		cp_take: simple('TAKE', 'The panel\'s TAKE: the ready cue goes on air; then the next one is ready.', 'Take'),
+		cp_take_cue: {
+			name: 'CuePlayer: take a cue',
+			description: 'That cue on air at once, as CuePlayer\'s TAKE would put it. Not with its file missing.',
+			options: [cue],
+			callback: (a) => call('Take', { id: str(a.options.cue) }),
+		},
+		cp_prepare: {
+			name: 'CuePlayer: prepare a cue',
+			description: 'The cue becomes the ready one, for the next TAKE. What is on air does not change.',
+			options: [cue],
+			callback: (a) => call('Prepare', { id: str(a.options.cue) }),
+		},
+		cp_clear: simple('Clear', 'The cue on air goes off air with the TAKE transition.', 'Clear'),
+		cp_stop: simple('Stop', 'The cue on air goes off air at once, without the transition.', 'Stop'),
+		cp_play_pause: simple('play / pause', 'Pauses or plays the cue on air; with nothing on air it is TAKE.', 'PlayPause'),
+		cp_restart: simple('restart', 'The cue on air starts again from its In point.', 'Restart'),
+		cp_next: simple('Next', 'The cue after the ready one becomes ready. Nothing goes on air.', 'Next'),
+		cp_previous: simple('Previous', 'The cue before the ready one becomes ready. Nothing goes on air.', 'Previous'),
+		cp_gain: {
+			name: 'CuePlayer: gain',
+			description: 'The gain of the cue on air, from −60 to +12 dB, saved with the cue. Not on a picture.',
+			options: [
+				{
+					type: 'dropdown',
+					id: 'mode',
+					label: 'Set',
+					choices: [
+						{ id: 'absolute', label: 'To a value' },
+						{ id: 'relative', label: 'Up or down by' },
+					],
+					default: 'relative',
+				},
+				{ type: 'number', id: 'db', label: 'dB', default: 1, min: -72, max: 72, step: 0.5 },
+			],
+			callback: (a) => {
+				const db = Number(a.options.db)
+				if (!Number.isFinite(db)) return
+				if (a.options.mode === 'absolute') {
+					if (db < -60 || db > 12) {
+						self.log('warn', 'CuePlayer: gain: the value must be from −60 to +12 dB')
+						return
+					}
+					return call('SetGain', { db })
+				}
+				if (db === 0) {
+					self.log('warn', 'CuePlayer: gain: 0 dB, nothing to do')
+					return
+				}
+				return call('SetGain', { deltaDb: db })
+			},
+		},
+		cp_loop: {
+			name: 'CuePlayer: loop',
+			description: 'On: the cue on air starts again from its In point at its end. Off: back to the end it had.',
+			options: [
+				{
+					type: 'dropdown',
+					id: 'mode',
+					label: 'Loop',
+					choices: [
+						{ id: 'toggle', label: 'On / off' },
+						{ id: 'on', label: 'On' },
+						{ id: 'off', label: 'Off' },
+					],
+					default: 'toggle',
+				},
+			],
+			callback: (a) => {
+				const loop = a.options.mode === 'toggle' ? !(self.cp?.loop ?? false) : a.options.mode === 'on'
+				return call('SetLoop', { loop })
+			},
+		},
+	}
+}
+
 function easyMatrix(self: ModuleInstance): Defs {
 	const preset = dropdown('preset', 'Preset', presetChoices(self))
 	const output = dropdown('output', 'Output', outputChoices(self))
@@ -312,5 +399,6 @@ export function UpdateActions(self: ModuleInstance): void {
 		...(self.found.has('EasyMatrix') ? easyMatrix(self) : {}),
 		...(self.found.has('QuickOverlay') ? quickOverlay(self) : {}),
 		...(self.found.has('TimeManager') ? timeManager(self) : {}),
+		...(self.found.has('CuePlayer') ? cuePlayer(self) : {}),
 	})
 }
