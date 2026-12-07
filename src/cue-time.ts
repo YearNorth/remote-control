@@ -29,10 +29,11 @@ export function remainingMs(p: CuePosition, obsNowMs: number): number | null {
 	return Math.max(0, p.outMs - positionMs(p, obsNowMs))
 }
 
-// As TimeManager's: time left rounds up, time gone rounds down; '' when not known.
+// As CuePlayer's own panel shows them: whole seconds, rounded down (time left too, unlike
+// TimeManager's timers); '' when not known.
 export function remainingText(p: CuePosition, obsNowMs: number): string {
 	const left = remainingMs(p, obsNowMs)
-	return left === null ? '' : formatDuration(left, true)
+	return left === null ? '' : formatDuration(left, false)
 }
 export function elapsedText(p: CuePosition, obsNowMs: number): string {
 	return formatDuration(elapsedMs(p, obsNowMs), false)

@@ -60,8 +60,9 @@ test('playing: position = positionMs + (now - playingSinceMs)', () => {
 	assert.equal(elapsedText(cp, now), '00:05') // from the In point
 	assert.equal(remainingMs(cp, now), 88000)
 	assert.equal(remainingText(cp, now), '01:28')
-	assert.equal(remainingText(cp, now + 500), '01:28') // 87.5 s rounds up
+	assert.equal(remainingText(cp, now + 500), '01:27') // 87.5 s: rounded down, as CuePlayer's panel
 	assert.equal(remainingText(cp, now + 1000), '01:27')
+	assert.equal(remainingText(cp, now + 1001), '01:26')
 	assert.equal(remainingText(cp, now + 200000), '00:00') // never below zero
 })
 
