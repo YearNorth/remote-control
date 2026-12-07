@@ -105,7 +105,7 @@ When the plugin refuses a command, for example a preset deleted in OBS, nothing 
 
 While OBS is closed the buttons keep their place, and the lists come back when it opens again.
 
-## 10. Limits of version 0.1.0
+## 10. Limits of version 0.2.0
 
 - What asks for a confirmation in the panels (deleting), saving, editing rundowns, templates and styles, and EasyMatrix's Black, outputs, test patterns, multiview and canvases are not offered: the plugins do not offer them remotely.
 - The time of a timer uses the automatic format (05:00, 1:05:00), and the clock shows seconds.

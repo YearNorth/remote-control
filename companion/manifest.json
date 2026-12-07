@@ -5,7 +5,7 @@
 	"name": "RemoteControl",
 	"shortname": "remotecontrol",
 	"description": "RemoteControl: EasyMatrix, QuickOverlay, TimeManager and CuePlayer, the YearNorth plugins for OBS, through obs-websocket",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"license": "MIT",
 	"repository": "git+https://github.com/YearNorth/remote-control.git",
 	"bugs": "https://github.com/YearNorth/remote-control/issues",

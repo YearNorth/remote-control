@@ -105,7 +105,7 @@ Quando il plugin rifiuta un comando, per esempio un preset cancellato in OBS, ni
 
 Mentre OBS è chiuso i tasti restano al loro posto, e gli elenchi tornano quando OBS si riapre.
 
-## 10. Limiti della versione 0.1.0
+## 10. Limiti della versione 0.2.0
 
 - Quello che nei pannelli chiede una conferma (cancellare), il salvataggio, la modifica di scalette, template e stili, e in EasyMatrix il nero (Black), le uscite, i test pattern, il multiview e i canvas non ci sono: i plugin non li offrono da remoto.
 - Il tempo dei timer usa il formato automatico (05:00, 1:05:00), e l'orologio mostra i secondi.
